@@ -1,0 +1,38 @@
+name: Build APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract replica.zip if present
+        run: |
+          if [ -f replica.zip ]; then
+            unzip -o replica.zip -d extracted_src
+            if [ -f extracted_src/build.gradle.kts ]; then
+              cp -rn extracted_src/* .
+            elif [ -f extracted_src/replica/build.gradle.kts ]; then
+              cp -rn extracted_src/replica/* .
+            fi
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v3
+      - name: Ensure Gradle wrapper
+        run: |
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 8.7 --distribution-type bin
+          fi
+          chmod +x gradlew
+      - run: ./gradlew assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: retro-apk
+          path: app/build/outputs/apk/debug/*.apk
